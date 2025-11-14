@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title> Basic Ordering App</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles to mimic  aesthetics using Tailwind principles */
+        body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif; background: #e7e7e7; }
+        .amazon-header { background: #232f3e; }
+        .amazon-logo { color: #ff9900; font-weight: 700; }
+        .amazon-btn { background: #ff9900; color: #111; font-weight: 600; }
+        .amazon-btn:hover { background: #e68a00; }
+        .product-card { border: 1px solid #ddd; background: #fff; }
+        .cart-icon-bg { background: #485769; }
+        .cart-count { background: #f08804; color: #111; }
+        .modal-overlay { background-color: rgba(0,0,0,0.6); }
+
+        /* Style for the search button to match the orange theme */
+        .search-btn {
+            background-color: #f3a955; /* Slightly muted orange */
+            transition: background-color 0.1s;
+        }
+        .search-btn:hover {
+            background-color: #ff9900;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="amazon-header p-4 shadow-md">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl amazon-logo">merwin stores 🛒</h1>
+            <nav class="flex items-center space-x-4">
+                <button onclick="viewProducts()" class="text-white hover:text-yellow-400">Shop Products</button>
+                <div class="relative cart-icon-bg p-2 rounded-full cursor-pointer" onclick="viewCart()">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    <span id="cart-item-count" class="absolute top-0 right-0 w-5 h-5 flex items-center justify-center text-xs rounded-full cart-count">0</span>
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4">
+        
+        <!-- 1. PRODUCTS VIEW -->
+        <div id="products-view" class="py-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-3xl font-semibold text-gray-800">Electronics & Gadgets</h2>
+                <!-- Button to open image upload modal -->
+                <button onclick="openProductSelectModal()" class="px-3 py-2 text-sm bg-blue-500 text-white font-medium rounded-lg hover:bg-blue-600 transition duration-150">
+                    Edit Images
+                </button>
+            </div>
+            
+            <!-- Search Bar Component -->
+            <div class="flex mb-8">
+                <input 
+                    type="text" 
+                    id="search-input"
+                    oninput="handleSearch()"
+                    placeholder="Search MegaStore products..." 
+                    class="w-full p-3 border border-gray-300 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                />
+                <button class="search-btn px-6 rounded-r-lg text-gray-900 flex items-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </button>
+            </div>
+            <!-- End Search Bar -->
+
+            <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Products will be dynamically injected here -->
+            </div>
+        </div>
+
+        <!-- 2. CART VIEW -->
+        <div id="cart-view" class="py-6 hidden">
+            <h2 class="text-3xl font-semibold text-gray-800 mb-6 border-b pb-2">Your Shopping Cart</h2>
+            <div id="cart-container" class="flex flex-col lg:flex-row gap-6">
+                <div class="lg:w-3/4 bg-white p-6 rounded-lg shadow-md">
+                    <div id="cart-items-list">
+                        <p class="text-gray-500">Your cart is empty.</p>
+                    </div>
+                </div>
+                
+                <!-- Cart Summary -->
+                <div class="lg:w-1/4 bg-white p-6 rounded-lg shadow-md h-fit">
+                    <div class="border-b pb-4">
+                        <p class="text-lg font-bold">Subtotal (<span id="summary-item-count">0</span> items):</p>
+                        <p class="text-3xl font-extrabold text-red-700 mt-1">₹<span id="summary-total">0.00</span></p>
+                    </div>
+                    <p class="text-sm text-green-700 mt-2 mb-4">Your order qualifies for FREE delivery.</p>
+                    <button id="checkout-btn" onclick="handleCheckout()" class="amazon-btn w-full py-2 rounded-lg shadow-lg" disabled>
+                        Proceed to Checkout
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. CONFIRMATION VIEW -->
+        <div id="confirmation-view" class="py-20 hidden text-center bg-white rounded-lg shadow-lg">
+            <svg class="w-20 h-20 text-green-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <h2 class="text-4xl font-bold text-green-600 mb-3">Order Placed Successfully!</h2>
+            <p class="text-xl text-gray-700 mb-6">Thank you for shopping with MegaStore. A confirmation email has been sent.</p>
+            <button onclick="viewProducts();" class="amazon-btn px-6 py-3 rounded-lg">Continue Shopping</button>
+        </div>
+
+    </main>
+
+    <!-- Modal/Message Box (General Use) -->
+    <div id="messageBox" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full">
+            <h3 id="modalTitle" class="text-xl font-bold text-gray-800 mb-3 border-b pb-2"></h3>
+            <p id="modalText" class="text-gray-600 mb-4"></p>
+            <button onclick="closeModal('messageBox')" class="amazon-btn w-full py-2 rounded-lg">Got It</button>
+        </div>
+    </div>
+    
+    <!-- Image Select Modal -->
+    <div id="productSelectModal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-lg w-full">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Select Product to Edit Image</h3>
+            <div class="mb-4">
+                <label for="product-select" class="block text-sm font-medium text-gray-700 mb-1">Choose Product:</label>
+                <select id="product-select" class="w-full p-2 border border-gray-300 rounded-lg">
+                    <!-- Options populated by JS -->
+                </select>
+            </div>
+            <div class="flex justify-end space-x-3">
+                <button onclick="closeModal('productSelectModal')" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100">Cancel</button>
+                <button onclick="openImageEditModal()" class="amazon-btn px-4 py-2 rounded-lg">Next</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Edit Modal -->
+    <div id="imageEditModal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-md w-full">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Edit Image for: <span id="image-product-name" class="text-blue-600"></span></h3>
+            <input type="hidden" id="edit-product-id">
+            
+            <div class="text-center mb-4">
+                <p class="text-sm text-gray-500 mb-2">Current Image Preview:</p>
+                <img id="image-preview" src="" alt="Image Preview" class="w-32 h-32 object-contain mx-auto border rounded-lg">
+            </div>
+
+            <div class="mb-4">
+                <label for="image-url-input" class="block text-sm font-medium text-gray-700 mb-1">Paste New Image URL:</label>
+                <input 
+                    type="url" 
+                    id="image-url-input"
+                    placeholder="e.g., https://example.com/new-image.jpg"
+                    class="w-full p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                />
+            </div>
+            <div class="flex justify-end space-x-3">
+                <button onclick="closeModal('imageEditModal')" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100">Cancel</button>
+                <button onclick="saveImageUrl()" class="amazon-btn px-4 py-2 rounded-lg">Save Image</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- DATA ---
+        // Expanded the products list to 14 items, including custom placeholder images for the new items.
+        const products = [
+            { id: 1, name: "MegaBook Pro Laptop", price: 65999.00, img: "https://www.apple.com/v/macbook-pro/au/images/overview/welcome/hero_endframe__e4ls9pihykya_xlarge.jpg", description: "16GB RAM, 512GB SSD, 14-inch OLED display." },
+            { id: 2, name: "EchoMax Speaker (4th Gen)", price: 4999.00, img: "https://m.media-amazon.com/images/I/718yxonHN8L._AC_SL1500_.jpg", description: "Smart speaker with 360° sound and Alexa." },
+            { id: 3, name: "Kindle Paperlight E-Reader", price: 10499.00, img: "https://i.pcmag.com/imagery/roundups/05iDYFESVlhBiq5t0L7LDpU-13..v1639759771.jpg", description: "Waterproof, built-in adjustable front light." },
+            { id: 4, name: "MegaFit Smartwatch", price: 3499.00, img: "https://cdn.shopify.com/s/files/1/0278/9723/3501/files/Rolex-Rainbow-Daytona-Sothebys-2.jpg?v=1750433268", description: "Fitness tracking, 7-day battery life." },
+            { id: 5, name: "Wireless Gaming Headset", price: 8999.00, img: "https://row.hyperx.com/cdn/shop/products/hyperx_cloud_mix_1_main.jpg?v=1662435223", description: "High-fidelity audio, comfortable earcups, and noise-canceling mic." },
+            { id: 6, name: "50-inch 4K UHD Smart TV", price: 39999.00, img: "https://rukminim2.flixcart.com/image/480/640/xif0q/television/k/h/w/-original-imah3868qdatnqg8.jpeg?q=90", description: "Vibrant colors, smart apps pre-installed, ultra-thin bezel design." },
+            // FIX: Added comma here to separate object 6 and object 7, resolving the SyntaxError.
+            // UPDATED/NEW ITEMS WITH DESCRIPTIVE PLACEHOLDER IMAGES
+            { id: 7, name: "Compact Bluetooth Earbuds", price: 2999.00, img: "https://www.boat-lifestyle.com/cdn/shop/files/ACCG6DS7WDJHGWSH_0.png?v=1727669669", description: "True wireless earbuds with 24-hour battery case." },
+            { id: 8, name: "Portable USB Microphone", price: 1500.00, img: "https://rukminim2.flixcart.com/image/480/640/jql8fbk0/microphone/s/y/x/lipiworld-usb-2-0-mini-microphone-portable-studio-speech-mic-original-imafcghvyzcvebmz.jpeg?q=90", description: "High-quality recording for podcasting and streaming." },
+            { id: 9, name: "Webcam HD 1080p", price: 1999.00, img: "https://media.tatacroma.com/Croma%20Assets/Computers%20Peripherals/Computer%20Accessories%20and%20Tablets%20Accessories/Images/232308.png", description: "Clear video calls with auto-focus and light correction." },
+            { id: 10, name: "Smart LED Desk Lamp", price: 3999.00, img: "https://5.imimg.com/data5/SELLER/Default/2024/3/404991799/II/YV/XX/41213264/tensegrity-smart-led-desk-lamp-with-wireless-charging.png", description: "Dimmable light with color temperature control via Wi-Fi." },
+            // BRAND NEW ITEMS
+            { id: 11, name: "Gaming Mousepad XL", price: 799.00, img: "https://images.meesho.com/images/products/388602283/94ceg_512.webp?width=512", description: "Extra-large surface with non-slip rubber base." },
+            { id: 12, name: "Digital Stylus Pen", price: 1200.00, img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQF0SMbWljJm8ajzHWNZRZ9F11Eaz2HlW6gqg&s", description: "Precision writing and drawing for tablets and touchscreens." },
+            { id: 13, name: "Universal Travel Adapter", price: 699.00, img: "https://www.portronics.com/cdn/shop/files/Portronics_Juicemate_20W_Type-C_PD_outlet_adapter.jpg?v=1733224083", description: "All-in-one plug adapter for global travel with USB ports." },
+            { id: 14, name: "Mini Portable Projector", price: 18000.00, img: "https://images-cdn.ubuy.co.in/6354392d8e4eaa77e9788842-mini-projector-akiyo-dlp-portable.jpg", description: "Project your favorite movies anywhere with 1080p support." }
+        ];
+
+        let cart = []; // Stores { productId, quantity }
+
+        // --- ELEMENTS ---
+        const productsView = document.getElementById('products-view');
+        const cartView = document.getElementById('cart-view');
+        const confirmationView = document.getElementById('confirmation-view');
+        const productGrid = document.getElementById('product-grid');
+        const cartItemsList = document.getElementById('cart-items-list');
+        const cartItemCount = document.getElementById('cart-item-count');
+        const summaryItemCount = document.getElementById('summary-item-count');
+        const summaryTotal = document.getElementById('summary-total');
+        const checkoutBtn = document.getElementById('checkout-btn');
+        const messageBox = document.getElementById('messageBox');
+        
+        // --- VIEW SWITCHING ---
+
+        function hideAllViews() {
+            [productsView, cartView, confirmationView].forEach(v => v.classList.add('hidden'));
+        }
+
+        function viewProducts() {
+            hideAllViews();
+            productsView.classList.remove('hidden');
+            document.title = "MegaStore | Shop";
+            // Ensure products are rendered on view change, reset search if needed
+            document.getElementById('search-input').value = '';
+            renderProducts();
+        }
+
+        function viewCart() {
+            hideAllViews();
+            renderCart();
+            cartView.classList.remove('hidden');
+            document.title = "MegaStore | Cart";
+        }
+
+        function viewConfirmation() {
+            hideAllViews();
+            confirmationView.classList.remove('hidden');
+            document.title = "MegaStore | Order Confirmed";
+            // Clear the cart after placing the order
+            cart = [];
+            updateCartCount();
+        }
+
+        // --- PRODUCT LOGIC ---
+        
+        function handleSearch() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            renderProducts(searchTerm);
+        }
+
+        function renderProducts(searchTerm = '') {
+            const filteredProducts = products.filter(p => {
+                const searchLower = searchTerm.toLowerCase().trim();
+                if (!searchLower) return true; // Show all if search is empty
+                
+                return p.name.toLowerCase().includes(searchLower) || 
+                       p.description.toLowerCase().includes(searchLower);
+            });
+            
+            if (filteredProducts.length === 0) {
+                 productGrid.innerHTML = '<p class="text-xl text-gray-500 text-center col-span-full py-10">No results found for your search.</p>';
+                 return;
+            }
+
+            productGrid.innerHTML = filteredProducts.map(p => `
+                <div class="product-card rounded-lg shadow-lg overflow-hidden p-4 flex flex-col hover:shadow-xl transition duration-300">
+                    <!-- Added onerror to handle broken URLs after user modification -->
+                    <img src="${p.img}" alt="${p.name}" class="w-full h-48 object-cover rounded-md mb-4" 
+                        onerror="this.onerror=null; this.src='https://placehold.co/400x300/CCCCCC/000000?text=Image+Error';">
+                    <h3 class="text-lg font-semibold text-gray-900">${p.name}</h3>
+                    <p class="text-sm text-gray-500 mb-2 flex-grow">${p.description}</p>
+                    <p class="text-xl font-bold text-red-700 mb-4">₹${p.price.toLocaleString('en-IN')}</p>
+                    <button 
+                        onclick="addToCart(${p.id})" 
+                        class="amazon-btn py-2 rounded-full mt-auto"
+                    >
+                        Add to Cart
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(productId) {
+            const existingItem = cart.find(item => item.productId === productId);
+            if (existingItem) {
+                existingItem.quantity += 1;
+            } else {
+                cart.push({ productId, quantity: 1 });
+            }
+            updateCartCount();
+            showMessage("Added to Cart!", `${products.find(p => p.id === productId).name} added to your cart.`);
+        }
+
+        // --- IMAGE EDITING LOGIC ---
+
+        function openProductSelectModal() {
+            const selectElement = document.getElementById('product-select');
+            selectElement.innerHTML = products.map(p => 
+                `<option value="${p.id}">${p.name}</option>`
+            ).join('');
+            document.getElementById('productSelectModal').classList.remove('hidden');
+        }
+
+        function openImageEditModal() {
+            const productId = parseInt(document.getElementById('product-select').value);
+            const product = products.find(p => p.id === productId);
+
+            if (!product) {
+                showMessage("Error", "Please select a valid product.");
+                return;
+            }
+
+            // Close the selection modal
+            closeModal('productSelectModal');
+
+            // Populate the edit modal
+            document.getElementById('edit-product-id').value = productId;
+            document.getElementById('image-product-name').textContent = product.name;
+            document.getElementById('image-url-input').value = product.img;
+            document.getElementById('image-preview').src = product.img;
+            
+            // Open the edit modal
+            document.getElementById('imageEditModal').classList.remove('hidden');
+        }
+
+        function saveImageUrl() {
+            const productId = parseInt(document.getElementById('edit-product-id').value);
+            const newUrl = document.getElementById('image-url-input').value.trim();
+            const product = products.find(p => p.id === productId);
+
+            if (product && newUrl) {
+                // Update the product's image property
+                product.img = newUrl; 
+                
+                // Re-render products to show the new image
+                renderProducts(document.getElementById('search-input').value);
+                
+                closeModal('imageEditModal');
+                showMessage("Success!", `Image for ${product.name} updated.`);
+            } else {
+                showMessage("Error", "Invalid product or image URL.");
+            }
+        }
+
+
+        // --- CART LOGIC ---
+
+        function updateCartCount() {
+            const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+            cartItemCount.textContent = totalCount;
+            checkoutBtn.disabled = totalCount === 0;
+            if (totalCount === 0) {
+                 checkoutBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                checkoutBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function calculateCartTotal() {
+            let total = 0;
+            let count = 0;
+            cart.forEach(cartItem => {
+                const product = products.find(p => p.id === cartItem.productId);
+                if (product) {
+                    total += product.price * cartItem.quantity;
+                    count += cartItem.quantity;
+                }
+            });
+            return { total, count };
+        }
+
+        function renderCart() {
+            const { total, count } = calculateCartTotal();
+            summaryItemCount.textContent = count;
+            summaryTotal.textContent = total.toLocaleString('en-IN');
+
+            if (cart.length === 0) {
+                cartItemsList.innerHTML = '<p class="text-gray-500 text-center py-8">Your shopping cart is currently empty. Start shopping now!</p>';
+                return;
+            }
+
+            cartItemsList.innerHTML = cart.map((cartItem, index) => {
+                const p = products.find(prod => prod.id === cartItem.productId);
+                const itemTotal = (p.price * cartItem.quantity).toLocaleString('en-IN');
+                
+                // Dropdown options for quantity
+                let qtyOptions = Array.from({ length: 10 }, (_, i) => i + 1)
+                    .map(qty => `<option value="${qty}" ${cartItem.quantity === qty ? 'selected' : ''}>${qty}</option>`).join('');
+
+                return `
+                    <div class="flex items-center space-x-4 border-b py-4 last:border-b-0">
+                        <!-- Use onerror for cart images too -->
+                        <img src="${p.img}" alt="${p.name}" class="w-20 h-20 object-contain rounded-md" 
+                            onerror="this.onerror=null; this.src='https://placehold.co/400x300/CCCCCC/000000?text=Image+Error';">
+                        <div class="flex-grow">
+                            <h4 class="font-semibold text-lg text-blue-700">${p.name}</h4>
+                            <p class="text-sm text-green-600">In Stock</p>
+                            <p class="text-base font-bold text-red-700 mt-1">₹${p.price.toLocaleString('en-IN')}</p>
+                            <div class="flex items-center space-x-4 mt-2 text-sm">
+                                <label for="qty-${p.id}" class="sr-only">Quantity</label>
+                                <select id="qty-${p.id}" class="p-1 border rounded" onchange="updateQuantity(${p.id}, this.value)">
+                                    ${qtyOptions}
+                                </select>
+                                <span class="text-gray-400">|</span>
+                                <button onclick="removeFromCart(${p.id})" class="text-blue-700 hover:underline">Delete</button>
+                                <span class="text-gray-400">|</span>
+                                <button onclick="showMessage('Save for Later', 'Item saved for later! (Feature placeholder)')" class="text-blue-700 hover:underline">Save for Later</button>
+                            </div>
+                        </div>
+                        <p class="text-xl font-bold text-gray-900">₹${itemTotal}</p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateQuantity(productId, newQuantity) {
+            const item = cart.find(item => item.productId === productId);
+            if (item) {
+                item.quantity = parseInt(newQuantity);
+                renderCart();
+                updateCartCount();
+            }
+        }
+
+        function removeFromCart(productId) {
+            cart = cart.filter(item => item.productId !== productId);
+            renderCart();
+            updateCartCount();
+            showMessage("Removed", "Item has been successfully removed from your cart.");
+        }
+
+        function handleCheckout() {
+            const { count } = calculateCartTotal();
+            if (count > 0) {
+                showMessage("Proceeding to Checkout", "Simulating confirmation of address and payment... Click OK to place the order!");
+                // We'll hook the modal's close action to the confirmation view
+                document.querySelector('#messageBox button').onclick = () => {
+                    closeModal('messageBox');
+                    viewConfirmation();
+                };
+            }
+        }
+
+        // --- MODAL / MESSAGE BOX ---
+
+        // Consolidated closeModal to handle multiple modals
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function showMessage(title, message) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalText').textContent = message;
+            document.getElementById('messageBox').classList.remove('hidden');
+            // Reset the modal button action to the default close function
+            document.querySelector('#messageBox button').onclick = () => closeModal('messageBox');
+        }
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderProducts();
+            updateCartCount();
+            viewProducts();
+        });
+    </script>
